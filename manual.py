@@ -1,3 +1,4 @@
+from integracao_waha import grupos_disponiveis
 from controle_envios import controle_envios
 from preparacao_links import preparar_link, esperar, ESPERA_INICIAL, ESPERA_PRIMEIRO, ESPERA_DEMAIS
 import json
@@ -87,6 +88,8 @@ def instalar_manual(app, token, ler_json, whatsapp):
                 tentativas = 0
                 intervalo = 0
 
+                disponiveis = grupos_disponiveis()
+
                 for g in destinos:
                     if db.execute('SELECT cancelar FROM manual_lotes WHERE id=?',(lote,)).fetchone()[0]:
                         final = 'CANCELADO'; break
@@ -97,14 +100,22 @@ def instalar_manual(app, token, ler_json, whatsapp):
                         final = 'CANCELADO'
                         break
 
+                    if g['grupo_id'] not in disponiveis:
+                        with db:
+                            db.execute(
+                                "UPDATE manual_destinos SET estado='INDISPONIVEL' WHERE lote=? AND grupo_id=?",
+                                (lote, g['grupo_id'])
+                            )
+                        continue
+
                     if whatsapp() != 'WORKING':
                         final = 'DESCONECTADO'; break
                     with db:
                         db.execute("UPDATE manual_destinos SET estado='PROCESSANDO' WHERE lote=? AND grupo_id=?",(lote,g['grupo_id']))
                         envio = db.execute("INSERT INTO envios_manuais(link,grupo,status,grupo_id,lote) VALUES (?,?,'PROCESSANDO',?,?)",(link,g['nome'],g['grupo_id'],lote)).lastrowid
                     try:
-                        payload = {'session':'default','chatId':g['grupo_id'],'text':link,'linkPreview':True}
-                        req = Request('http://localhost:3000/api/sendText',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','X-Api-Key':chave},method='POST')
+                        payload = {'session':'default','chatId':g['grupo_id'],'text':link,'linkPreview':True,'linkPreviewHighQuality':True}
+                        req = Request('http://localhost:3001/api/sendText',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','X-Api-Key':chave},method='POST')
                         with urlopen(req,timeout=90) as r:
                             estado = 'ACEITO' if 200 <= r.status < 300 else 'REVISAR'
                             if estado == 'ACEITO':

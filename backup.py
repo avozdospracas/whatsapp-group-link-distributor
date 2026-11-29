@@ -26,6 +26,7 @@ try:
         "manual.py",
         "painel.py",
         "controle_envios.py",
+        "integracao_waha.py",
         "preparacao_links.py",
         "backup.py",
         "config/grupos.json",

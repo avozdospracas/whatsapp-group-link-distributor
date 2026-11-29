@@ -1,3 +1,4 @@
+from integracao_waha import listar_grupos
 import json
 import sqlite3
 import subprocess
@@ -25,7 +26,7 @@ def processos():
 
 def api(caminho, metodo="GET"):
     req = Request(
-        "http://localhost:3000" + caminho,
+        "http://localhost:3001" + caminho,
         headers={"X-Api-Key": CHAVE},
         method=metodo
     )
@@ -78,23 +79,34 @@ def historico():
             print(f"{estado}: {total}")
 
 def atualizar():
-    grupos = api("/api/default/groups?exclude=participants")
+    lista = listar_grupos()
 
-    lista = [
-        {
-            "nome": g.get("subject") or g.get("name") or "",
-            "id": g["id"]["_serialized"]
-        }
-        for g in grupos
-    ]
+    if not lista:
+        raise RuntimeError("Nenhum grupo identificado.")
+
+    autorizados = json.loads(
+        (BASE / "config/autorizados.json").read_text()
+    )
+
+    registros = {g["id"]: g for g in lista}
+
+    for g in autorizados:
+        registros.setdefault(g["id"], g)
 
     arquivo = BASE / "config/grupos.json"
+
     arquivo.write_text(
-        json.dumps(lista, ensure_ascii=False, indent=2)
+        json.dumps(
+            list(registros.values()),
+            ensure_ascii=False,
+            indent=2
+        )
     )
+
     arquivo.chmod(0o600)
 
-    print(len(lista), "grupos atualizados.")
+    print(len(lista), "grupos disponiveis.")
+
 
 while True:
     print("""

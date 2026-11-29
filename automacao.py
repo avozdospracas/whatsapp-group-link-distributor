@@ -1,3 +1,4 @@
+from integracao_waha import autorizados_disponiveis
 from controle_envios import controle_envios
 from preparacao_links import preparar_link, esperar, ESPERA_INICIAL, ESPERA_PRIMEIRO, ESPERA_DEMAIS
 import json
@@ -12,7 +13,7 @@ BASE = Path(__file__).resolve().parent
 
 API = "https://uwcla7p8.api.sanity.io/v2025-02-19/data/query/production"
 SITE = "https://avozdospracas.com.br"
-WAHA = "http://localhost:3000"
+WAHA = "http://localhost:3001"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -109,7 +110,8 @@ def enviar(grupo_id, link):
         "session": "default",
         "chatId": grupo_id,
         "text": link,
-        "linkPreview": True
+        "linkPreview": True,
+        "linkPreviewHighQuality": True
     }
 
     req = Request(
@@ -175,7 +177,7 @@ def distribuicao_pausada():
 def distribuir():
     if distribuicao_pausada():
         return
-    destinos = grupos()
+    destinos = autorizados_disponiveis()
     if not conectado():
         logging.warning("WhatsApp desconectado.")
         return

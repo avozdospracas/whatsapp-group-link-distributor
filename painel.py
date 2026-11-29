@@ -1,3 +1,4 @@
+from integracao_waha import listar_grupos
 import json
 import sqlite3
 import subprocess
@@ -27,7 +28,7 @@ def whatsapp():
         )
         chave = config["WAHA_API_KEY"].strip("'\"")
         req = Request(
-            "http://localhost:3000/api/sessions/default",
+            "http://localhost:3001/api/sessions/default",
             headers={"X-Api-Key": chave}
         )
         with urlopen(req, timeout=5) as r:
@@ -162,51 +163,6 @@ def automacao_controle():
 
 
 
-def verificar_participacao(gid, chave, meus_ids):
-    def normalizar(valor):
-        if isinstance(valor, dict):
-            valor = valor.get("_serialized")
-        if isinstance(valor, str):
-            return valor.replace("@s.whatsapp.net", "@c.us")
-        return None
-
-    req = Request(
-        f"http://localhost:3000/api/default/groups/{gid}/participants/v2",
-        headers={"X-Api-Key": chave}
-    )
-
-    with urlopen(req, timeout=30) as r:
-        participantes = json.load(r)
-
-    if not isinstance(participantes, list) or not participantes:
-        return None
-
-    if any(not isinstance(p, dict) for p in participantes):
-        return None
-
-    ids_encontrados = set()
-
-    for p in participantes:
-        ids = {
-            normalizar(p.get("id")),
-            normalizar(p.get("pn"))
-        } - {None}
-
-        ids_encontrados.update(ids)
-
-        if ids & meus_ids:
-            return p.get("role") != "left"
-
-    formatos = {i.split("@")[-1] for i in meus_ids}
-    formatos_encontrados = {
-        i.split("@")[-1] for i in ids_encontrados
-    }
-
-    if not formatos.intersection(formatos_encontrados):
-        return None
-
-    return False
-
 @app.post("/atualizar-grupos")
 def atualizar_grupos():
     if not hmac.compare_digest(
@@ -215,135 +171,27 @@ def atualizar_grupos():
         abort(403)
 
     try:
-        config = dict(
-            linha.strip().split("=", 1)
-            for linha in
-            (BASE / "waha/.env").read_text().splitlines()
-            if "=" in linha
-            and not linha.strip().startswith("#")
-        )
+        lista = listar_grupos()
 
-        chave = config["WAHA_API_KEY"].strip(
-            chr(34) + chr(39)
-        )
-
-        req = Request(
-            "http://localhost:3000/api/default/groups"
-            "?exclude=participants",
-            headers={"X-Api-Key": chave}
-        )
-
-        with urlopen(req, timeout=60) as resposta:
-            dados = json.load(resposta)
-
-        if not isinstance(dados, list) or not dados:
-            raise ValueError("Lista de grupos inválida.")
-
-        encontrados = {}
-
-        for g in dados:
-            gid = g.get("id")
-
-            if isinstance(gid, dict):
-                gid = gid.get("_serialized")
-
-            nome = g.get("subject") or g.get("name")
-
-            if isinstance(gid, str) and nome:
-                encontrados[gid] = {
-                    "id": gid,
-                    "nome": nome
-                }
-
-        if not encontrados:
+        if not lista:
             raise ValueError("Nenhum grupo identificado.")
 
-        req_me = Request(
-            "http://localhost:3000/api/sessions/default/me",
-            headers={"X-Api-Key": chave}
-        )
+        autorizados = ler_json("autorizados.json")
+        antigos = ler_json("grupos.json")
 
-        with urlopen(req_me, timeout=30) as resposta:
-            conta = json.load(resposta)
+        disponiveis = {g["id"] for g in lista}
+        antigos_ids = {g["id"] for g in antigos}
 
-        meus_ids = {
-            valor.replace("@s.whatsapp.net", "@c.us")
-            for valor in (conta.get("id"), conta.get("lid"))
-            if isinstance(valor, str) and "@" in valor
+        novos = len(disponiveis - antigos_ids)
+
+        encontrados = {
+            g["id"]: g for g in lista
         }
 
-        if not meus_ids:
-            raise ValueError("Conta não identificada.")
+        for g in autorizados:
+            encontrados.setdefault(g["id"], g)
 
-        antigos = ler_json("grupos.json")
-        autorizados = ler_json("autorizados.json")
-        antigos_ids = {g["id"] for g in antigos}
-
-        # Validação com um grupo autorizado conhecido.
-        controle = autorizados[0]["id"] if autorizados else None
-
-        if not controle or verificar_participacao(
-            controle, chave, meus_ids
-        ) is not True:
-            raise ValueError("Não foi possível validar a participação.")
-
-        removidos = set()
-        incertos = set()
-
-        for gid in list(encontrados):
-            try:
-                membro = verificar_participacao(
-                    gid, chave, meus_ids
-                )
-            except Exception:
-                membro = None
-
-            if membro is False:
-                removidos.add(gid)
-                encontrados.pop(gid)
-
-            elif membro is None:
-                incertos.add(gid)
-
-                if gid not in antigos_ids:
-                    encontrados.pop(gid)
-
-        # Preserva registros antigos não confirmados.
-        for g in antigos:
-            if g["id"] not in removidos:
-                encontrados.setdefault(g["id"], g)
-
-        if not encontrados:
-            raise ValueError("Nenhum grupo confirmado.")
-
-        restantes = [
-            g for g in autorizados
-            if g["id"] not in removidos
-        ]
-
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            dir=BASE / "config",
-            delete=False,
-            encoding="utf-8"
-        ) as temp:
-            json.dump(
-                restantes, temp,
-                ensure_ascii=False, indent=2
-            )
-            caminho = temp.name
-
-        os.chmod(caminho, 0o600)
-        os.replace(
-            caminho,
-            BASE / "config/autorizados.json"
-        )
-
-        antigos_ids = {g["id"] for g in antigos}
-
-        novos = len(set(encontrados) - antigos_ids)
-
-        lista = sorted(
+        registros = sorted(
             encontrados.values(),
             key=lambda g: g["nome"].casefold()
         )
@@ -355,30 +203,34 @@ def atualizar_grupos():
             dir=destino.parent,
             delete=False,
             encoding="utf-8"
-        ) as temporario:
+        ) as temp:
             json.dump(
-                lista,
-                temporario,
+                registros, temp,
                 ensure_ascii=False,
                 indent=2
             )
-            nome = temporario.name
+            nome = temp.name
 
         os.chmod(nome, 0o600)
         os.replace(nome, destino)
 
+        ativos = sum(
+            g["id"] in disponiveis
+            for g in autorizados
+        )
+
         mensagem = (
-            f"{len(lista)} grupos encontrados. "
-            f"{novos} novos grupos identificados. "
-            f"{len(removidos)} grupos removidos. "
-            f"{len(incertos)} consultas inconclusivas."
+            f"{len(lista)} grupos disponíveis. "
+            f"{novos} novos. "
+            f"{ativos} autorizados disponíveis. "
+            f"{len(autorizados) - ativos} indisponíveis."
         )
 
     except Exception:
         app.logger.exception("Falha ao atualizar grupos")
         mensagem = (
-            "Não foi possível atualizar os grupos. "
-            "A lista anterior foi preservada."
+            "Falha na atualização. "
+            "Configurações anteriores preservadas."
         )
 
     return redirect(
@@ -386,10 +238,49 @@ def atualizar_grupos():
     )
 
 
-
 @app.get("/whatsapp/status")
 def whatsapp_status():
     return jsonify(status=whatsapp())
+
+
+import threading
+
+reinicio_whatsapp = threading.Lock()
+
+
+def executar_reinicio(lock):
+    import fcntl
+
+    try:
+        config = dict(
+            l.strip().split("=", 1)
+            for l in
+            (BASE / "waha/.env").read_text().splitlines()
+            if "=" in l and not l.strip().startswith("#")
+        )
+
+        chave = config["WAHA_API_KEY"].strip(
+            chr(34) + chr(39)
+        )
+
+        req = Request(
+            "http://localhost:3001/api/sessions/default/restart",
+            headers={"X-Api-Key": chave},
+            method="POST"
+        )
+
+        with urlopen(req, timeout=60):
+            app.logger.info("Reinicializacao aceita pelo WAHA.")
+
+    except Exception:
+        app.logger.exception("Falha ao reiniciar WhatsApp")
+
+    finally:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+        finally:
+            lock.close()
+            reinicio_whatsapp.release()
 
 
 @app.post("/whatsapp/reiniciar")
@@ -401,55 +292,59 @@ def whatsapp_reiniciar():
     ):
         abort(403)
 
-    with (BASE / "data/envios.lock").open("a") as lock:
-        try:
-            fcntl.flock(
-                lock,
-                fcntl.LOCK_EX | fcntl.LOCK_NB
-            )
-        except BlockingIOError:
-            return redirect(url_for(
-                "painel",
-                wa_msg="Distribuição em andamento. Reinício bloqueado."
-            ))
+    if not reinicio_whatsapp.acquire(blocking=False):
+        return redirect(url_for(
+            "painel",
+            wa_msg="Reinicializacao ja em andamento."
+        ))
 
-        try:
-            config = dict(
-                l.strip().split("=", 1)
-                for l in
-                (BASE / "waha/.env").read_text().splitlines()
-                if "=" in l and not l.strip().startswith("#")
-            )
+    lock = None
 
-            chave = config["WAHA_API_KEY"].strip(
-                chr(34) + chr(39)
-            )
+    try:
+        lock = (BASE / "data/envios.lock").open("a")
 
-            req = Request(
-                "http://localhost:3000/api/sessions/default/restart",
-                headers={"X-Api-Key": chave},
-                method="POST"
-            )
+        fcntl.flock(
+            lock,
+            fcntl.LOCK_EX | fcntl.LOCK_NB
+        )
 
-            with urlopen(req, timeout=60):
-                mensagem = "Reinicialização solicitada."
+    except BlockingIOError:
+        lock.close()
+        reinicio_whatsapp.release()
 
-        except Exception:
-            app.logger.exception("Falha ao reiniciar WhatsApp")
-            mensagem = "Não foi possível reiniciar a sessão."
+        return redirect(url_for(
+            "painel",
+            wa_msg="Distribuicao em andamento. Reinicio bloqueado."
+        ))
 
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+    except Exception:
+        if lock is not None:
+            lock.close()
 
-    return redirect(url_for("painel", wa_msg=mensagem))
+        reinicio_whatsapp.release()
+        raise
+
+    try:
+        threading.Thread(
+            target=executar_reinicio,
+            args=(lock,),
+            daemon=True
+        ).start()
+
+    except Exception:
+        lock.close()
+        reinicio_whatsapp.release()
+        raise
+
+    return redirect(url_for(
+        "painel",
+        wa_msg="Reinicializacao solicitada em segundo plano."
+    ))
 
 
 @app.get("/whatsapp/qr")
 def whatsapp_qr():
     from flask import Response
-
-    if whatsapp() != "SCAN_QR_CODE":
-        abort(409)
 
     config = dict(
         l.strip().split("=", 1)
@@ -463,7 +358,7 @@ def whatsapp_qr():
     )
 
     req = Request(
-        "http://localhost:3000/api/default/auth/qr",
+        "http://localhost:3001/api/default/auth/qr",
         headers={
             "X-Api-Key": chave,
             "Accept": "image/png"
@@ -1173,6 +1068,9 @@ setInterval(atualizarAutomatico, 5000);
 
 
 <script>
+let qrCarregando = false;
+let qrUltimaAtualizacao = 0;
+
 async function atualizarWhatsApp(){
 
     const pagina = document.getElementById('whatsapp');
@@ -1212,12 +1110,32 @@ async function atualizarWhatsApp(){
             area.hidden =
                 dados.status !== 'SCAN_QR_CODE';
 
+            const qr = document.getElementById('wa-qr');
+
             if(dados.status === 'SCAN_QR_CODE'){
-                document.getElementById('wa-qr').src =
-                    '/whatsapp/qr?t=' + Date.now();
+
+                if(!qrCarregando &&
+                   Date.now() - qrUltimaAtualizacao >= 20000){
+
+                    qrCarregando = true;
+
+                    qr.onload = function(){
+                        qrCarregando = false;
+                        qrUltimaAtualizacao = Date.now();
+                    };
+
+                    qr.onerror = function(){
+                        qrCarregando = false;
+                        qrUltimaAtualizacao = 0;
+                    };
+
+                    qr.src = '/whatsapp/qr?t=' + Date.now();
+                }
+
             }else{
-                document.getElementById('wa-qr')
-                    .removeAttribute('src');
+                qr.removeAttribute('src');
+                qrCarregando = false;
+                qrUltimaAtualizacao = 0;
             }
 
         } catch(e){

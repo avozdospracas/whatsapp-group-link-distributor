@@ -33,7 +33,7 @@ Originalmente desenvolvido para o portal A Voz dos Praças.
 - Flask
 - SQLite
 - Docker
-- WAHA (WEBJS)
+- WAHA (GOWS)
 - Sanity CMS
 - systemd
 - Linux / WSL2
@@ -105,7 +105,7 @@ e endereços de publicações com a estrutura /noticia/.
 
 Acesse:
 
-    http://localhost:3000
+    http://localhost:3001
 
 Configure a sessão default e conecte o WhatsApp.
 
@@ -141,7 +141,7 @@ correspondentes ao ambiente de instalação.
 ## Limitações atuais
 
 - Integração automática com Sanity CMS.
-- Dependência do WAHA e do motor WEBJS.
+- Dependência do WAHA e do motor GOWS.
 - A geração da prévia dos links depende do WhatsApp.
 - A confirmação inicial não garante a entrega definitiva.
 - Instalação independente ainda em fase de validação.

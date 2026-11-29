@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 echo "WhatsApp Group Link Distributor"
 echo "Preparando ambiente..."
 
-mkdir -p config data logs backups waha/sessions
+mkdir -p config data logs backups waha/sessions-gows
 
 for arquivo in config/grupos.json config/autorizados.json; do
     if [ ! -f "$arquivo" ]; then
