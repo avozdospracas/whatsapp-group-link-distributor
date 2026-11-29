@@ -119,3 +119,39 @@ def listar_grupos_publicaveis():
         and g.get("IsParent") is False
         and not g.get("Suspended")
     }
+
+
+def classificar_grupos():
+    dados = consultar(
+        "/api/default/groups?exclude=participants",
+        timeout=60
+    )
+
+    if not isinstance(dados, list):
+        raise ValueError("Resposta invalida do WAHA")
+
+    disponiveis = set()
+    publicaveis = set()
+    comunidades = set()
+
+    for g in dados:
+        gid = g.get("JID")
+
+        if not isinstance(gid, str):
+            continue
+
+        if not gid.endswith("@g.us") or g.get("Suspended"):
+            continue
+
+        disponiveis.add(gid)
+
+        if g.get("IsParent") is True:
+            comunidades.add(gid)
+
+        elif (
+            g.get("IsParent") is False
+            and g.get("IsAnnounce") is False
+        ):
+            publicaveis.add(gid)
+
+    return disponiveis, publicaveis, comunidades

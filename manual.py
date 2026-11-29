@@ -1,5 +1,4 @@
-from integracao_waha import consultar
-from integracao_waha import grupos_disponiveis, listar_grupos_publicaveis
+from integracao_waha import classificar_grupos
 from controle_envios import controle_envios
 from preparacao_links import preparar_link, esperar, ESPERA_INICIAL, ESPERA_PRIMEIRO, ESPERA_DEMAIS
 import json
@@ -95,17 +94,7 @@ def instalar_manual(app, token, ler_json, whatsapp):
                 tentativas = 0
                 intervalo = 0
 
-                disponiveis = grupos_disponiveis()
-                publicaveis = listar_grupos_publicaveis()
-                comunidades = {
-                    g["JID"]
-                    for g in consultar(
-                        "/api/default/groups?exclude=participants",
-                        timeout=60
-                    )
-                    if g.get("JID") and g.get("IsParent") is True
-                }
-
+                disponiveis, publicaveis, comunidades = classificar_grupos()
 
                 for g in destinos:
                     if db.execute('SELECT cancelar FROM manual_lotes WHERE id=?',(lote,)).fetchone()[0]:

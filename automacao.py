@@ -1,4 +1,4 @@
-from integracao_waha import autorizados_disponiveis, listar_grupos_publicaveis
+from integracao_waha import classificar_grupos
 from controle_envios import controle_envios
 from preparacao_links import preparar_link, esperar, ESPERA_INICIAL, ESPERA_PRIMEIRO, ESPERA_DEMAIS
 import json
@@ -180,7 +180,7 @@ def distribuicao_pausada():
 def distribuir():
     if distribuicao_pausada():
         return
-    destinos = autorizados_disponiveis()
+    destinos = grupos()
     if not conectado():
         logging.warning("WhatsApp desconectado.")
         return
@@ -192,7 +192,7 @@ def distribuir():
         WHERE e.status = 'PENDENTE'
     """).fetchall()
 
-    publicaveis = listar_grupos_publicaveis()
+    disponiveis, publicaveis, comunidades = classificar_grupos()
     autorizados = {g["id"] for g in destinos} & publicaveis
     preparados = set()
     tentativas = {}
