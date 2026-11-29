@@ -1,4 +1,4 @@
-from integracao_waha import autorizados_disponiveis
+from integracao_waha import autorizados_disponiveis, listar_grupos_publicaveis
 from controle_envios import controle_envios
 from preparacao_links import preparar_link, esperar, ESPERA_INICIAL, ESPERA_PRIMEIRO, ESPERA_DEMAIS
 import json
@@ -172,7 +172,10 @@ def verificar():
 
 
 def distribuicao_pausada():
-    return (BASE / "data/automacao.pausa").exists()
+    return (
+        (BASE / "data/automacao.pausa").exists()
+        or (BASE / "data/envios.suspensos").exists()
+    )
 
 def distribuir():
     if distribuicao_pausada():
@@ -189,7 +192,8 @@ def distribuir():
         WHERE e.status = 'PENDENTE'
     """).fetchall()
 
-    autorizados = {g["id"] for g in destinos}
+    publicaveis = listar_grupos_publicaveis()
+    autorizados = {g["id"] for g in destinos} & publicaveis
     preparados = set()
     tentativas = {}
     intervalo = 0
@@ -258,6 +262,9 @@ def distribuir():
                 """, (noticia_id, grupo_id))
 
             logging.error("Envio precisa de revisão: %s", erro)
+            (BASE / "data/envios.suspensos").touch()
+            logging.warning("Distribuição suspensa para revisão.")
+            break
 
 print("=" * 50)
 print(" A VOZ DOS PRAÇAS - AUTOMAÇÃO")

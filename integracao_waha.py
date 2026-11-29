@@ -105,3 +105,17 @@ if __name__ == "__main__":
     print("Autorizados disponiveis:", len(disponiveis))
     print("Autorizados indisponiveis:",
           len(autorizados) - len(disponiveis))
+
+
+def listar_grupos_publicaveis():
+    grupos = consultar(
+        "/api/default/groups?exclude=participants",
+        timeout=60
+    )
+    return {
+        g["JID"] for g in grupos
+        if isinstance(g.get("JID"), str)
+        and g.get("IsAnnounce") is False
+        and g.get("IsParent") is False
+        and not g.get("Suspended")
+    }

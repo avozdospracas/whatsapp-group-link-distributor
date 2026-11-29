@@ -141,6 +141,27 @@ def automatico_status():
 
 
 
+
+@app.get("/seguranca/status")
+def situacao_seguranca():
+    import sqlite3
+
+    with sqlite3.connect(BASE / "data/noticias.db") as db:
+        automaticos = db.execute(
+            "SELECT COUNT(*) FROM envios WHERE status='REVISAR'"
+        ).fetchone()[0]
+
+        manuais = db.execute(
+            "SELECT COUNT(*) FROM manual_destinos WHERE estado='REVISAR'"
+        ).fetchone()[0]
+
+    return jsonify(
+        suspenso=(BASE / "data/envios.suspensos").exists(),
+        pausado=(BASE / "data/automacao.pausa").exists(),
+        automaticos=automaticos,
+        manuais=manuais
+    )
+
 @app.post("/automacao/controle")
 def automacao_controle():
     if not hmac.compare_digest(
@@ -596,6 +617,30 @@ font-size:13px;overflow:auto;max-height:500px}
 <button onclick="mostrar('historico');consultarHistorico()">Histórico</button>
 <button onclick="mostrar('logs')">Registros</button>
 <button onclick="location.href='/manual'">Envio manual</button>
+<div id="aviso_seguranca" hidden
+     style="padding:15px;margin:15px 0;border:1px solid #ff9898;color:#ff9898">
+    <b>Envios suspensos para revisão</b>
+    <p id="detalhes_seguranca"></p>
+<button onclick="location.href='/manual'">Revisar distribuições manuais</button>
+
+</div>
+<script>
+async function atualizarSeguranca(){
+    try {
+        const r = await fetch('/seguranca/status',{cache:'no-store'});
+        if(!r.ok) return;
+        const d = await r.json();
+        document.getElementById('aviso_seguranca').hidden = !d.suspenso;
+        document.getElementById('detalhes_seguranca').textContent =
+            'Automáticos para revisão: '+d.automaticos+
+            ' | Manuais para revisão: '+d.manuais;
+
+    } catch(e) {}
+}
+atualizarSeguranca();
+setInterval(atualizarSeguranca,5000);
+</script>
+
 <button onclick="location.reload()">Atualizar dados</button>
 </nav>
 
