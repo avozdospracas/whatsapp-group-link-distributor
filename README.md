@@ -5,6 +5,10 @@ para grupos de WhatsApp.
 
 Originalmente desenvolvido para o portal A Voz dos Praças.
 
+## Interface do sistema
+
+<img width="1536" height="1024" alt="e2751559-8921-47c2-bc92-441969c921a6" src="https://github.com/user-attachments/assets/9e6e36e5-4cd8-4f30-a5af-a2214f8d89b9" />
+
 ## Funcionalidades
 
 - Painel web de gerenciamento.
