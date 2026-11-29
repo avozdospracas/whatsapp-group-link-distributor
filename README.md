@@ -150,3 +150,28 @@ correspondentes ao ambiente de instalação.
 
 Não utilize este projeto para spam ou distribuição
 de mensagens sem autorização dos destinatários.
+
+## Melhorias no gerenciamento de distribuicoes
+
+- Motor GOWS, sem dependencia do Chromium.
+- Identificacao de grupos restritos a administradores.
+- Identificacao das estruturas principais de comunidades.
+- Filtro de destinos indisponiveis.
+- Historico individual das distribuicoes manuais.
+- Retomada de lotes interrompidos.
+- Revisao individual de envios nao confirmados.
+- Protecao contra retomada de lotes substituidos.
+- Indicadores detalhados de distribuicao.
+- Separacao entre pausa voluntaria e suspensao de seguranca.
+- Solicitacao de imagens de alta qualidade nas previas.
+- Preservacao do historico e das autorizacoes.
+
+### Seguranca operacional
+
+O sistema respeita as permissoes de publicacao dos grupos.
+Falhas desconhecidas suspendem os envios para revisao.
+A retomada preserva os registros anteriores e evita repetir
+envios ja aceitos dentro do mesmo lote.
+
+O gerenciamento integral das suspensoes pelo painel
+permanece em desenvolvimento.
