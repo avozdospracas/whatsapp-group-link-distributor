@@ -1,0 +1,8 @@
+[Unit]
+Description=WhatsApp Group Link Distributor - Backup Automatico
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python @PROJECT_DIR@/backup.py

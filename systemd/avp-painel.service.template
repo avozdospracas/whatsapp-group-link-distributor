@@ -1,0 +1,15 @@
+[Unit]
+Description=WhatsApp Group Link Distributor - Painel de Controle
+After=network-online.target docker.service avp.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python -u @PROJECT_DIR@/painel.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

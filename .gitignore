@@ -1,0 +1,31 @@
+# Credenciais
+credenciais.txt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dados privados
+config/
+data/
+logs/
+backups/
+waha/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Bancos de dados
+*.db
+*.sqlite
+*.sqlite3
+
+# Arquivos temporários
+*.log
+*.tmp
+*.bak

@@ -1,0 +1,16 @@
+[Unit]
+Description=WhatsApp Group Link Distributor - Automacao de Noticias
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=@PROJECT_DIR@/.venv/bin/python -u @PROJECT_DIR@/automacao.py
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
